@@ -1,0 +1,44 @@
+{
+  "name": "@impulsewatch/mcp",
+  "version": "1.0.0",
+  "description": "Official zero-dependency Model Context Protocol (MCP) server for ImpulseWatch — connect Claude Code, Cursor, Codex, and Windsurf to live monitors, incidents, escalations, and maintenance windows.",
+  "type": "module",
+  "main": "./server.mjs",
+  "bin": {
+    "impulsewatch-mcp": "./server.mjs"
+  },
+  "files": [
+    "server.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://docs.impulsewatch.io/developers/sdks#mcp-server",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ImpulseHosting/impulsewatch-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ImpulseHosting/impulsewatch-mcp/issues"
+  },
+  "author": "Practical Objects, LLC dba Impulse Hosting <support@impulsehosting.com>",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test test.mjs"
+  },
+  "keywords": [
+    "impulsewatch",
+    "mcp",
+    "model-context-protocol",
+    "monitoring",
+    "uptime",
+    "ai-agents",
+    "claude",
+    "cursor"
+  ],
+  "license": "MIT"
+}
