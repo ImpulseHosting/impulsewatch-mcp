@@ -81,6 +81,45 @@ export const MCP_TOOLS = [
     inputSchema: { type: "object", properties: {} },
   },
   {
+    name: "create_monitor",
+    description: "Create a new multi-region ImpulseWatch monitor (http, api, heartbeat, ssl, security, dns, domain, dnsbl, tcp, icmp, udp).",
+    inputSchema: {
+      type: "object",
+      required: ["name", "type", "target"],
+      properties: {
+        name: { type: "string" },
+        type: { type: "string", enum: ["http", "api", "heartbeat", "ssl", "security", "dns", "domain", "dnsbl", "tcp", "icmp", "udp"] },
+        target: { type: "string" },
+        interval_sec: { type: "integer", default: 60 },
+        timeout_ms: { type: "integer", default: 10000 },
+        regions: { type: "array", items: { type: "string" } },
+        config: { type: "object" },
+      },
+    },
+  },
+  {
+    name: "run_live_probe",
+    description: "Trigger an immediate on-demand multi-region probe check for a monitor (ideal after pushing a hotfix).",
+    inputSchema: {
+      type: "object",
+      required: ["monitor_id"],
+      properties: {
+        monitor_id: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "get_monitor_sla",
+    description: "Get exact monotonic outage-only SLA percentages (24h, 7d, 30d, 90d) and average latency for a specific monitor.",
+    inputSchema: {
+      type: "object",
+      required: ["monitor_id"],
+      properties: {
+        monitor_id: { type: "string" },
+      },
+    },
+  },
+  {
     name: "list_incidents",
     description: "List active and recent incidents with root cause, affected regions, and resolution duration.",
     inputSchema: {
@@ -166,6 +205,20 @@ export async function dispatchToolCall(client, name, args = {}) {
       return client.request("GET", `/v1/dashboard/overview?range=${encodeURIComponent(args.range || "7d")}`);
     case "list_monitors":
       return client.request("GET", "/v1/monitors");
+    case "create_monitor":
+      return client.request("POST", "/v1/monitors", {
+        name: args.name,
+        type: args.type,
+        target: args.target,
+        interval_sec: Number(args.interval_sec) || 60,
+        timeout_ms: Number(args.timeout_ms) || 10000,
+        regions: Array.isArray(args.regions) && args.regions.length > 0 ? args.regions : ["us-central", "us-east"],
+        ...(args.config && typeof args.config === "object" ? { config: args.config } : {}),
+      });
+    case "run_live_probe":
+      return client.request("POST", `/v1/monitors/${safeId(args.monitor_id, "monitor_id")}/test`, {});
+    case "get_monitor_sla":
+      return client.request("GET", `/v1/monitors/${safeId(args.monitor_id, "monitor_id")}/sla`);
     case "list_incidents":
       return client.request("GET", `/v1/incidents?limit=${Math.max(1, Math.min(100, Number(args.limit) || 25))}`);
     case "acknowledge_incident":
@@ -218,7 +271,7 @@ export async function handleJsonRpcMessage(msg, client) {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "impulsewatch-mcp", version: "1.0.0" },
+          serverInfo: { name: "impulsewatch-mcp", version: "1.1.0" },
         },
       };
     }

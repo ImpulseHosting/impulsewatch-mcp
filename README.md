@@ -21,9 +21,10 @@ Docs: https://docs.impulsewatch.io/developers/sdks#mcp-server · Agent Skill: ht
 }
 ```
 
-## Available Tools (11)
+## Available Tools (14)
 - `get_dashboard_overview` — Fleet availability %, latency, and per-monitor uptime (`24h`, `7d`, `30d`, `90d`)
-- `list_monitors` / `toggle_monitor_pause`
+- `list_monitors` / `create_monitor` / `toggle_monitor_pause`
+- `run_live_probe` / `get_monitor_sla` — On-demand multi-region checks & 24h/7d/30d/90d SLA metrics
 - `list_incidents` / `acknowledge_incident`
 - `list_alert_channels` / `list_escalation_policies`
 - `list_status_pages` / `list_maintenance_windows` / `create_maintenance_window`

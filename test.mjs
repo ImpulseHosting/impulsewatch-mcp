@@ -7,6 +7,12 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     const client = new McpApiClient({
       apiKey: "iw_mcp_test",
       fetchImpl: async (url) => {
+        if (url.includes("/v1/monitors/m1/test")) {
+          return new Response(JSON.stringify({ result: { status: "up", latency_ms: 88 } }), { status: 200 });
+        }
+        if (url.includes("/v1/monitors/m1/sla")) {
+          return new Response(JSON.stringify({ windows: [{ window: "30d", uptime_pct: 99.99 }] }), { status: 200 });
+        }
         if (url.includes("/v1/dashboard/overview")) {
           return new Response(JSON.stringify({ fleet_availability_pct: 99.95 }), { status: 200 });
         }
@@ -22,7 +28,17 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
 
     const list = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" }, client);
     assert.equal(list.result.tools.length, MCP_TOOLS.length);
+    assert.equal(MCP_TOOLS.length, 14);
     assert.ok(list.result.tools.some((t) => t.name === "create_maintenance_window"));
+    assert.ok(list.result.tools.some((t) => t.name === "run_live_probe"));
+    assert.ok(list.result.tools.some((t) => t.name === "get_monitor_sla"));
+
+    const probe = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "run_live_probe", arguments: { monitor_id: "m1" } } },
+      client,
+    );
+    assert.equal(probe.result.isError, false);
+    assert.match(probe.result.content[0].text, /88/);
 
     const call = await handleJsonRpcMessage(
       {
