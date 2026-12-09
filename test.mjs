@@ -51,5 +51,20 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     );
     assert.equal(call.result.isError, false);
     assert.match(call.result.content[0].text, /99\.95/);
+    assert.match(call.result.content[0].text, /_untrusted_data_notice/);
+
+    // M20: All tools expose MCP annotations, and readOnly mode hides & blocks mutating tools.
+    assert.ok(list.result.tools.every((t) => t.annotations && typeof t.annotations.readOnlyHint === "boolean"));
+    const roList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 5, method: "tools/list" }, client, { readOnly: true });
+    assert.ok(!roList.result.tools.some((t) => t.name === "toggle_monitor_pause"));
+    assert.ok(roList.result.tools.some((t) => t.name === "list_monitors"));
+
+    const roBlocked = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "toggle_monitor_pause", arguments: { monitor_id: "m1", action: "pause" } } },
+      client,
+      { readOnly: true },
+    );
+    assert.equal(roBlocked.result.isError, true);
+    assert.match(roBlocked.result.content[0].text, /read-only MCP mode/i);
   });
 });
