@@ -36,7 +36,7 @@ export class McpApiClient {
       const headers = {
         Authorization: `Bearer ${this.apiKey}`,
         Accept: "application/json",
-        "User-Agent": "impulsewatch-mcp/1.2.0",
+        "User-Agent": "impulsewatch-mcp/1.2.1",
       };
       const init = { method, headers, signal: controller.signal };
       if (body !== undefined) {
@@ -325,7 +325,7 @@ export async function handleJsonRpcMessage(msg, client, opts = {}) {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "impulsewatch-mcp", version: "1.2.0" },
+          serverInfo: { name: "impulsewatch-mcp", version: "1.2.1" },
         },
       };
     }
