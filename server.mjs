@@ -6,9 +6,12 @@
  *   IMPULSEWATCH_API_KEY   - Org-scoped API key (required)
  *   IMPULSEWATCH_BASE_URL  - Optional API origin (default https://api.impulsewatch.io)
  */
+import { realpathSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 
 export const DEFAULT_API_BASE_URL = "https://api.impulsewatch.io";
+export const SERVER_VERSION = "1.3.0";
 
 function safeId(id, label = "id") {
   const clean = String(id || "").trim();
@@ -36,7 +39,7 @@ export class McpApiClient {
       const headers = {
         Authorization: `Bearer ${this.apiKey}`,
         Accept: "application/json",
-        "User-Agent": "impulsewatch-mcp/1.2.1",
+        "User-Agent": `impulsewatch-mcp/${SERVER_VERSION}`,
       };
       const init = { method, headers, signal: controller.signal };
       if (body !== undefined) {
@@ -70,12 +73,22 @@ export const MUTATING_TOOLS = new Set([
   "acknowledge_incident",
   "toggle_monitor_pause",
   "create_maintenance_window",
+  "snooze_vendor_radar",
+  "analyze_incident",
+  "record_deploy",
+  "audit_setup",
 ]);
 
 export function isReadOnlyMode(opts = {}) {
   if (typeof opts.readOnly === "boolean") return opts.readOnly;
-  const envVal = String(process.env.IMPULSEWATCH_MCP_READ_ONLY || "").trim().toLowerCase();
-  if (envVal === "1" || envVal === "true" || envVal === "yes") return true;
+  const envVals = [
+    process.env.IMPULSEWATCH_MCP_READ_ONLY,
+    process.env.IMPULSEWATCH_READ_ONLY,
+  ];
+  for (const raw of envVals) {
+    const envVal = String(raw || "").trim().toLowerCase();
+    if (envVal === "1" || envVal === "true" || envVal === "yes") return true;
+  }
   return Array.isArray(process.argv) && process.argv.includes("--read-only");
 }
 
@@ -120,14 +133,14 @@ export const MCP_TOOLS = [
   },
   {
     name: "create_monitor",
-    description: "Create a new multi-region ImpulseWatch monitor (http, api, heartbeat, ssl, security, dns, domain, dnsbl, tcp, icmp, udp).",
+    description: "Create a new multi-region ImpulseWatch monitor (http, api, heartbeat, security, dns, domain, dnsbl, tcp, icmp, udp, smtp, imap, pop3).",
     annotations: MUTATING_ANNOTATIONS,
     inputSchema: {
       type: "object",
       required: ["name", "type", "target"],
       properties: {
         name: { type: "string" },
-        type: { type: "string", enum: ["http", "api", "heartbeat", "ssl", "security", "dns", "domain", "dnsbl", "tcp", "icmp", "udp"] },
+        type: { type: "string", enum: ["http", "api", "heartbeat", "security", "dns", "domain", "dnsbl", "tcp", "icmp", "udp", "smtp", "imap", "pop3"] },
         target: { type: "string" },
         interval_sec: { type: "integer", default: 60 },
         timeout_ms: { type: "integer", default: 10000 },
@@ -225,13 +238,13 @@ export const MCP_TOOLS = [
     annotations: DESTRUCTIVE_MUTATING_ANNOTATIONS,
     inputSchema: {
       type: "object",
-      required: ["title", "starts_at", "ends_at"],
+      required: ["name", "starts_at", "ends_at"],
       properties: {
-        title: { type: "string" },
+        name: { type: "string", description: "Maintenance window name" },
+        title: { type: "string", description: "Deprecated alias for name" },
         starts_at: { type: "string", description: "RFC 3339 UTC timestamp" },
         ends_at: { type: "string", description: "RFC 3339 UTC timestamp" },
         monitor_ids: { type: "array", items: { type: "string" } },
-        message: { type: "string" },
       },
     },
   },
@@ -243,7 +256,136 @@ export const MCP_TOOLS = [
       type: "object",
       properties: {
         limit: { type: "integer", minimum: 1, maximum: 200, default: 50 },
-        action: { type: "string" },
+        category: { type: "string", enum: ["changes", "deletions", "incidents", "access", "auth"], description: "Optional audit category filter" },
+        q: { type: "string", description: "Optional search query string" },
+        action: { type: "string", description: "Deprecated alias mapped to category or q" },
+      },
+    },
+  },
+  {
+    name: "list_vendor_radar",
+    description: "List monitored external SaaS/Cloud/VPS/AI providers on Vendor Radar with live status, active Early Warning Signals, 30-day reliability %, snooze state, and quota.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "list_vendor_radar_events",
+    description: "List recent upstream external vendor status transitions, outages, recoveries, and maintenance notices.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+      },
+    },
+  },
+  {
+    name: "get_vendor_radar_suggestions",
+    description: "Auto-detect external SaaS/Cloud providers from workspace monitors and DNS records (1-click stack suggestions).",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "snooze_vendor_radar",
+    description: "Temporarily snooze (mute) alert notifications for a Vendor Radar subscription for a specified duration in minutes (0 to unmute).",
+    annotations: MUTATING_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      required: ["vendor_monitor_id", "mute_minutes"],
+      properties: {
+        vendor_monitor_id: { type: "string" },
+        mute_minutes: { type: "integer", minimum: 0, maximum: 10080, description: "Minutes to mute alerts (0 clears mute)" },
+      },
+    },
+  },
+  {
+    name: "list_monitor_groups",
+    description: "List Monitor Groups with colors, descriptions, and member monitor/vendor/agent/RUM IDs.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "get_intelligence_status",
+    description: "Inspect ImpulseWatch AI Intelligence status, trial/monthly brief & setup audit allowances, open anomaly count, and AI Data Terms status.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "list_anomalies",
+    description: "List Stage 1 statistical latency/error anomalies, security/TLS/DNS/header setup drifts, and host resource forecasts.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: { type: "string", enum: ["open", "acknowledged", "resolved", "all"], default: "open" },
+        kind: { type: "string", description: "Optional filter (e.g. latency_spike, header_drift, tls_drift, dns_drift)" },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+      },
+    },
+  },
+  {
+    name: "get_intelligence_briefs",
+    description: "Retrieve structured ImpulseWatch AI Root Cause Briefs & Setup Audits (includes root_cause_category, suspected_deploy, correlated_signals, remediation_steps, and agent_prompt_context).",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      properties: {
+        incident_id: { type: "string", description: "Optional incident UUID filter" },
+        anomaly_id: { type: "string", description: "Optional anomaly UUID filter" },
+        deploy_id: { type: "string", description: "Optional deploy UUID filter" },
+        limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
+      },
+    },
+  },
+  {
+    name: "analyze_incident",
+    description: "Run ImpulseWatch AI root cause & deploy regression analysis on an incident, anomaly, monitor, or deploy (reuses correlated brief within 30m for 0 credits unless force_refresh=true).",
+    annotations: MUTATING_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      properties: {
+        incident_id: { type: "string" },
+        anomaly_id: { type: "string" },
+        monitor_id: { type: "string" },
+        deploy_id: { type: "string" },
+        notes: { type: "string", description: "Optional engineering context or question" },
+        force_refresh: { type: "boolean", default: false, description: "Set true to bypass 30-minute correlated brief reuse" },
+      },
+    },
+  },
+  {
+    name: "record_deploy",
+    description: "Record a production/staging release marker (commit SHA, PR title, changed files, diff summary) so AI Intelligence correlates regressions to the exact commit.",
+    annotations: MUTATING_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      required: ["service"],
+      properties: {
+        service: { type: "string" },
+        environment: { type: "string", default: "production" },
+        commit_sha: { type: "string" },
+        pr_number: { type: "integer" },
+        pr_title: { type: "string" },
+        author: { type: "string" },
+        changed_files: { type: "array", items: { type: "string" } },
+        diff_summary: { type: "string" },
+        monitor_ids: { type: "array", items: { type: "string" } },
+      },
+    },
+  },
+  {
+    name: "audit_setup",
+    description: "Cross-check infrastructure/runtime config snippets (Nginx, Caddy, Docker, Kubernetes, Cloudflare, TLS/DNS) against live monitor telemetry & security snapshots (secrets are auto-scrubbed; max 256 KB).",
+    annotations: MUTATING_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      required: ["content"],
+      properties: {
+        monitor_id: { type: "string", description: "Optional monitor UUID to cross-check live telemetry against" },
+        config_kind: { type: "string", description: "nginx, caddy, docker, kubernetes, cloudflare, dns_tls, app_config, or other" },
+        filename: { type: "string" },
+        content: { type: "string", description: "Configuration file text (max 256 KB)" },
+        notes: { type: "string" },
       },
     },
   },
@@ -286,19 +428,99 @@ export async function dispatchToolCall(client, name, args = {}, opts = {}) {
       return client.request("GET", "/v1/status-pages");
     case "list_maintenance_windows":
       return client.request("GET", "/v1/maintenance-windows");
-    case "create_maintenance_window":
+    case "create_maintenance_window": {
+      const windowName = String(args.name ?? args.title ?? "").trim();
       return client.request("POST", "/v1/maintenance-windows", {
-        title: args.title,
+        name: windowName,
         starts_at: args.starts_at,
         ends_at: args.ends_at,
         monitor_ids: Array.isArray(args.monitor_ids) ? args.monitor_ids : [],
-        message: args.message || "",
       });
+    }
     case "list_audit_logs": {
       const qs = new URLSearchParams({ limit: String(Math.max(1, Math.min(200, Number(args.limit) || 50))) });
-      if (args.action) qs.set("action", String(args.action));
-      return client.request("GET", `/v1/audit-logs?${qs.toString()}`);
+      const validCategories = new Set(["changes", "deletions", "incidents", "access", "auth"]);
+      const category = String(args.category || "").trim().toLowerCase();
+      const q = String(args.q || "").trim();
+      const legacyAction = String(args.action || "").trim();
+      if (category) {
+        qs.set("category", category);
+      } else if (legacyAction && validCategories.has(legacyAction.toLowerCase())) {
+        qs.set("category", legacyAction.toLowerCase());
+      }
+      if (q) {
+        qs.set("q", q);
+      } else if (legacyAction && !validCategories.has(legacyAction.toLowerCase())) {
+        qs.set("q", legacyAction);
+      }
+      return client.request("GET", `/v1/audit-log?${qs.toString()}`);
     }
+    case "list_vendor_radar":
+      return client.request("GET", "/v1/vendor-radar/monitors");
+    case "list_vendor_radar_events":
+      return client.request("GET", `/v1/vendor-radar/events?limit=${Math.max(1, Math.min(100, Number(args.limit) || 25))}`);
+    case "get_vendor_radar_suggestions":
+      return client.request("GET", "/v1/vendor-radar/suggestions");
+    case "snooze_vendor_radar": {
+      const mins = Math.max(0, Math.min(10080, Number(args.mute_minutes) || 0));
+      return client.request(
+        "PATCH",
+        `/v1/vendor-radar/monitors/${safeId(args.vendor_monitor_id, "vendor_monitor_id")}`,
+        mins === 0 ? { clear_mute: true } : { mute_minutes: mins },
+      );
+    }
+    case "list_monitor_groups":
+      return client.request("GET", "/v1/groups");
+    case "get_intelligence_status":
+      return client.request("GET", "/v1/intelligence/status");
+    case "list_anomalies": {
+      const qs = new URLSearchParams({
+        status: String(args.status || "open"),
+        limit: String(Math.max(1, Math.min(100, Number(args.limit) || 25))),
+      });
+      if (args.kind) qs.set("kind", String(args.kind));
+      return client.request("GET", `/v1/anomalies?${qs.toString()}`);
+    }
+    case "get_intelligence_briefs": {
+      const qs = new URLSearchParams({
+        limit: String(Math.max(1, Math.min(50, Number(args.limit) || 15))),
+      });
+      if (args.incident_id) qs.set("incident_id", String(args.incident_id));
+      if (args.anomaly_id) qs.set("anomaly_id", String(args.anomaly_id));
+      if (args.deploy_id) qs.set("deploy_id", String(args.deploy_id));
+      return client.request("GET", `/v1/intelligence/briefs?${qs.toString()}`);
+    }
+    case "analyze_incident":
+      return client.request("POST", "/v1/intelligence/analyze", {
+        incident_id: args.incident_id || "",
+        anomaly_id: args.anomaly_id || "",
+        monitor_id: args.monitor_id || "",
+        deploy_id: args.deploy_id || "",
+        notes: args.notes || "",
+        force_refresh: Boolean(args.force_refresh),
+        trigger_source: "mcp",
+      });
+    case "record_deploy":
+      return client.request("POST", "/v1/deploys", {
+        service: String(args.service || "").trim(),
+        environment: String(args.environment || "production").trim(),
+        commit_sha: args.commit_sha || "",
+        pr_number: Number(args.pr_number) || 0,
+        pr_title: args.pr_title || "",
+        author: args.author || "",
+        changed_files: Array.isArray(args.changed_files) ? args.changed_files : [],
+        diff_summary: args.diff_summary || "",
+        monitor_ids: Array.isArray(args.monitor_ids) ? args.monitor_ids : [],
+      });
+    case "audit_setup":
+      return client.request("POST", "/v1/intelligence/audit-setup", {
+        monitor_id: args.monitor_id || "",
+        config_kind: args.config_kind || "other",
+        filename: args.filename || "config.txt",
+        content: String(args.content || ""),
+        notes: args.notes || "",
+        trigger_source: "mcp",
+      });
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
@@ -325,7 +547,7 @@ export async function handleJsonRpcMessage(msg, client, opts = {}) {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "impulsewatch-mcp", version: "1.2.1" },
+          serverInfo: { name: "impulsewatch-mcp", version: SERVER_VERSION },
         },
       };
     }
@@ -376,8 +598,16 @@ export async function handleJsonRpcMessage(msg, client, opts = {}) {
   }
 }
 
-const isMain = import.meta.url === `file://${process.argv[1]}`;
-if (isMain) {
+function isMainEntry() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return false;
+  }
+}
+
+if (isMainEntry()) {
   const client = new McpApiClient();
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
   rl.on("line", async (line) => {

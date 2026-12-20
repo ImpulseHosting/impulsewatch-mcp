@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MCP_TOOLS, McpApiClient, handleJsonRpcMessage } from "./server.mjs";
+import { MCP_TOOLS, McpApiClient, handleJsonRpcMessage, isReadOnlyMode } from "./server.mjs";
 
 describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
   it("handles initialize, tools/list, and tools/call cleanly over JSON-RPC 2.0", async () => {
+    const requests = [];
     const client = new McpApiClient({
       apiKey: "iw_mcp_test",
-      fetchImpl: async (url) => {
+      fetchImpl: async (url, init) => {
+        requests.push({
+          url,
+          method: init?.method || "GET",
+          body: init?.body ? JSON.parse(init.body) : null,
+        });
         if (url.includes("/v1/monitors/m1/test")) {
           return new Response(JSON.stringify({ result: { status: "up", latency_ms: 88 } }), { status: 200 });
         }
@@ -17,7 +23,47 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
           return new Response(JSON.stringify({ fleet_availability_pct: 99.95 }), { status: 200 });
         }
         if (url.includes("/v1/maintenance-windows")) {
-          return new Response(JSON.stringify({ id: "mw_1", title: "Deploy v2" }), { status: 201 });
+          const payload = init?.body ? JSON.parse(init.body) : {};
+          if (!payload.name) {
+            return new Response(JSON.stringify({ error: "maintenance_window: name is required" }), { status: 400 });
+          }
+          return new Response(JSON.stringify({ id: "mw_1", name: payload.name }), { status: 201 });
+        }
+        if (url.includes("/v1/audit-log?")) {
+          return new Response(JSON.stringify({ entries: [{ id: "aud_1", category: "changes" }] }), { status: 200 });
+        }
+        if (url.includes("/v1/vendor-radar/monitors/vr_1")) {
+          return new Response(JSON.stringify({ id: "vr_1", vendor_slug: "stripe", muted_until: "2026-12-18T22:00:00Z" }), { status: 200 });
+        }
+        if (url.includes("/v1/vendor-radar/monitors")) {
+          return new Response(JSON.stringify({ monitors: [{ id: "vr_1", vendor_slug: "stripe", last_effective_status: "operational" }] }), { status: 200 });
+        }
+        if (url.includes("/v1/vendor-radar/events")) {
+          return new Response(JSON.stringify({ events: [{ vendor_slug: "vultr", new_status: "maintenance" }] }), { status: 200 });
+        }
+        if (url.includes("/v1/vendor-radar/suggestions")) {
+          return new Response(JSON.stringify({ suggestions: [{ slug: "cloudflare", name: "Cloudflare" }] }), { status: 200 });
+        }
+        if (url.includes("/v1/groups")) {
+          return new Response(JSON.stringify({ groups: [{ id: "grp_1", name: "Impulse Core" }] }), { status: 200 });
+        }
+        if (url.includes("/v1/intelligence/status")) {
+          return new Response(JSON.stringify({ ok: true, trial_briefs_remaining: 4, ai_terms_accepted: true }), { status: 200 });
+        }
+        if (url.includes("/v1/anomalies")) {
+          return new Response(JSON.stringify({ anomalies: [{ id: "an_1", kind: "header_drift", severity: "high" }] }), { status: 200 });
+        }
+        if (url.includes("/v1/intelligence/briefs")) {
+          return new Response(JSON.stringify({ briefs: [{ id: "br_1", kind: "incident_root_cause", confidence: 0.96 }] }), { status: 200 });
+        }
+        if (url.includes("/v1/intelligence/analyze")) {
+          return new Response(JSON.stringify({ ok: true, reused: false, credits_charged: 1, brief: { id: "br_2", summary: "Redis pool exhaustion" } }), { status: 200 });
+        }
+        if (url.includes("/v1/intelligence/audit-setup")) {
+          return new Response(JSON.stringify({ ok: true, brief: { id: "br_3", kind: "setup_audit", summary: "Nginx proxy_read_timeout too low" } }), { status: 200 });
+        }
+        if (url.includes("/v1/deploys")) {
+          return new Response(JSON.stringify({ ok: true, deploy: { id: "dep_1", service: "checkout-api", commit_sha: "a1b2c3d" } }), { status: 201 });
         }
         return new Response("{}", { status: 200 });
       },
@@ -28,10 +74,42 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
 
     const list = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" }, client);
     assert.equal(list.result.tools.length, MCP_TOOLS.length);
-    assert.equal(MCP_TOOLS.length, 14);
+    assert.equal(MCP_TOOLS.length, 25);
     assert.ok(list.result.tools.some((t) => t.name === "create_maintenance_window"));
     assert.ok(list.result.tools.some((t) => t.name === "run_live_probe"));
     assert.ok(list.result.tools.some((t) => t.name === "get_monitor_sla"));
+    assert.ok(list.result.tools.some((t) => t.name === "list_vendor_radar"));
+    assert.ok(list.result.tools.some((t) => t.name === "list_vendor_radar_events"));
+    assert.ok(list.result.tools.some((t) => t.name === "get_vendor_radar_suggestions"));
+    assert.ok(list.result.tools.some((t) => t.name === "list_monitor_groups"));
+    assert.ok(list.result.tools.some((t) => t.name === "snooze_vendor_radar"));
+    assert.ok(list.result.tools.some((t) => t.name === "get_intelligence_status"));
+    assert.ok(list.result.tools.some((t) => t.name === "list_anomalies"));
+    assert.ok(list.result.tools.some((t) => t.name === "get_intelligence_briefs"));
+    assert.ok(list.result.tools.some((t) => t.name === "analyze_incident"));
+    assert.ok(list.result.tools.some((t) => t.name === "record_deploy"));
+    assert.ok(list.result.tools.some((t) => t.name === "audit_setup"));
+
+    const vrList = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "list_vendor_radar", arguments: {} } },
+      client,
+    );
+    assert.equal(vrList.result.isError, false);
+    assert.match(vrList.result.content[0].text, /stripe/);
+
+    const grpList = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "list_monitor_groups", arguments: {} } },
+      client,
+    );
+    assert.equal(grpList.result.isError, false);
+    assert.match(grpList.result.content[0].text, /Impulse Core/);
+
+    const vrSnooze = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "snooze_vendor_radar", arguments: { vendor_monitor_id: "vr_1", mute_minutes: 240 } } },
+      client,
+    );
+    assert.equal(vrSnooze.result.isError, false);
+    assert.match(vrSnooze.result.content[0].text, /muted_until/);
 
     const probe = await handleJsonRpcMessage(
       { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "run_live_probe", arguments: { monitor_id: "m1" } } },
@@ -57,7 +135,9 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     assert.ok(list.result.tools.every((t) => t.annotations && typeof t.annotations.readOnlyHint === "boolean"));
     const roList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 5, method: "tools/list" }, client, { readOnly: true });
     assert.ok(!roList.result.tools.some((t) => t.name === "toggle_monitor_pause"));
+    assert.ok(!roList.result.tools.some((t) => t.name === "snooze_vendor_radar"));
     assert.ok(roList.result.tools.some((t) => t.name === "list_monitors"));
+    assert.ok(roList.result.tools.some((t) => t.name === "list_vendor_radar"));
 
     const roBlocked = await handleJsonRpcMessage(
       { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "toggle_monitor_pause", arguments: { monitor_id: "m1", action: "pause" } } },
@@ -66,5 +146,106 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     );
     assert.equal(roBlocked.result.isError, true);
     assert.match(roBlocked.result.content[0].text, /read-only MCP mode/i);
+
+    // Phase 3 AI Intelligence MCP tools (read-only allowed, mutating blocked in readOnly mode)
+    const intelAnoms = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 20, method: "tools/call", params: { name: "list_anomalies", arguments: { status: "open" } } },
+      client,
+      { readOnly: true },
+    );
+    assert.equal(intelAnoms.result.isError, false);
+    assert.match(intelAnoms.result.content[0].text, /header_drift/);
+
+    const intelAnalyze = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 21, method: "tools/call", params: { name: "analyze_incident", arguments: { incident_id: "inc_1" } } },
+      client,
+    );
+    assert.equal(intelAnalyze.result.isError, false);
+    assert.match(intelAnalyze.result.content[0].text, /Redis pool exhaustion/);
+
+    const intelAudit = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 22, method: "tools/call", params: { name: "audit_setup", arguments: { config_kind: "nginx", filename: "nginx.conf", content: "proxy_read_timeout 2s;" } } },
+      client,
+    );
+    assert.equal(intelAudit.result.isError, false);
+    assert.match(intelAudit.result.content[0].text, /setup_audit/);
+
+    const roAuditBlocked = await handleJsonRpcMessage(
+      { jsonrpc: "2.0", id: 23, method: "tools/call", params: { name: "audit_setup", arguments: { content: "x" } } },
+      client,
+      { readOnly: true },
+    );
+    assert.equal(roAuditBlocked.result.isError, true);
+
+    // P0-06: create_maintenance_window sends `name` (supporting both `name` and legacy `title`)
+    const mwRes = await handleJsonRpcMessage(
+      {
+        jsonrpc: "2.0",
+        id: 24,
+        method: "tools/call",
+        params: {
+          name: "create_maintenance_window",
+          arguments: { name: "Deploy v2", starts_at: "2026-12-20T06:00:00Z", ends_at: "2026-12-20T06:30:00Z" },
+        },
+      },
+      client,
+    );
+    assert.equal(mwRes.result.isError, false);
+    assert.match(mwRes.result.content[0].text, /Deploy v2/);
+
+    const mwLegacy = await handleJsonRpcMessage(
+      {
+        jsonrpc: "2.0",
+        id: 25,
+        method: "tools/call",
+        params: {
+          name: "create_maintenance_window",
+          arguments: { title: "Legacy Deploy", starts_at: "2026-12-20T06:00:00Z", ends_at: "2026-12-20T06:30:00Z" },
+        },
+      },
+      client,
+    );
+    assert.equal(mwLegacy.result.isError, false);
+    assert.match(mwLegacy.result.content[0].text, /Legacy Deploy/);
+
+    // P0-08: list_audit_logs calls singular /v1/audit-log with category & q (and legacy action fallback)
+    const auditLogs = await handleJsonRpcMessage(
+      {
+        jsonrpc: "2.0",
+        id: 26,
+        method: "tools/call",
+        params: { name: "list_audit_logs", arguments: { limit: 10, category: "changes", q: "monitor" } },
+      },
+      client,
+    );
+    assert.equal(auditLogs.result.isError, false);
+    assert.ok(requests.some((r) => r.url.includes("/v1/audit-log?limit=10&category=changes&q=monitor")));
+
+    // P1-30: create_monitor schema exposes all 13 valid types (smtp/imap/pop3, no ssl)
+    const createMonitorTool = MCP_TOOLS.find((t) => t.name === "create_monitor");
+    assert.ok(createMonitorTool);
+    const enumTypes = createMonitorTool.inputSchema.properties.type.enum;
+    assert.equal(enumTypes.length, 13);
+    assert.ok(!enumTypes.includes("ssl"));
+    assert.ok(enumTypes.includes("smtp") && enumTypes.includes("imap") && enumTypes.includes("pop3"));
+
+    // P0-11: isReadOnlyMode honors both IMPULSEWATCH_READ_ONLY and IMPULSEWATCH_MCP_READ_ONLY
+    const prevA = process.env.IMPULSEWATCH_READ_ONLY;
+    const prevB = process.env.IMPULSEWATCH_MCP_READ_ONLY;
+    try {
+      delete process.env.IMPULSEWATCH_MCP_READ_ONLY;
+      process.env.IMPULSEWATCH_READ_ONLY = "true";
+      assert.equal(isReadOnlyMode(), true);
+      delete process.env.IMPULSEWATCH_READ_ONLY;
+      process.env.IMPULSEWATCH_MCP_READ_ONLY = "1";
+      assert.equal(isReadOnlyMode(), true);
+      delete process.env.IMPULSEWATCH_MCP_READ_ONLY;
+      assert.equal(isReadOnlyMode(), false);
+    } finally {
+      if (prevA === undefined) delete process.env.IMPULSEWATCH_READ_ONLY;
+      else process.env.IMPULSEWATCH_READ_ONLY = prevA;
+      if (prevB === undefined) delete process.env.IMPULSEWATCH_MCP_READ_ONLY;
+      else process.env.IMPULSEWATCH_MCP_READ_ONLY = prevB;
+    }
   });
 });
