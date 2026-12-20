@@ -1,8 +1,10 @@
 # @impulsewatch/mcp
 
-Official zero-dependency **Model Context Protocol (MCP)** server for **ImpulseWatch**. Connect Claude Code, Cursor, OpenAI Codex, Windsurf, or Antigravity directly to your live monitors, SLA telemetry, incidents, Vendor Radar dependencies, Monitor Groups, AI Intelligence briefs, escalation ladders, audit logs, and maintenance windows.
+Official zero-dependency **Model Context Protocol (MCP)** server (`v1.3.0`, 25 live tools) for **[ImpulseWatch](https://impulsewatch.io)** — the all-in-one observability platform combining **5-region quorum uptime** (Post-Quantum mTLS 1.3), **Playwright Chrome synthetics**, **0-credit Live SRE Incident Diagnosis** ("What happened?" + "How to fix it"), **75-vendor Vendor Radar**, **Status Pages v2**, 9-check security, cron heartbeats, and cookie-free RUM on flat whole-dollar pricing with **zero per-seat tax**.
 
-Docs: https://docs.impulsewatch.io/developers/sdks#mcp-server · Agent Skill: https://docs.impulsewatch.io/SKILL.md
+Connect Claude Code, Cursor, OpenAI Codex, Windsurf, or Antigravity directly to your live monitors, SLA telemetry, incidents, Vendor Radar dependencies, Monitor Groups, AI Intelligence briefs, escalation ladders, audit logs, and maintenance windows.
+
+**Links:** [Homepage](https://impulsewatch.io) · [Pricing](https://impulsewatch.io/pricing) · [Docs](https://docs.impulsewatch.io) ([MCP Guide](https://docs.impulsewatch.io/developers/sdks#mcp-server)) · [llms.txt](https://impulsewatch.io/llms.txt) · [Agent Skill](https://docs.impulsewatch.io/SKILL.md)
 
 ## Usage
 
