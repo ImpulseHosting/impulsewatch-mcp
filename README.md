@@ -59,3 +59,9 @@ Restrict the server to the **16 read-only tools** (hiding and blocking all 9 mut
 ## License
 
 MIT — Practical Objects, LLC dba Impulse Hosting.
+
+## Glama MCP Server Listing
+
+[![ImpulseHosting/impulsewatch-mcp MCP server](https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp/badges/score.svg)](https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp)
+
+View the [impulsewatch-mcp listing on Glama](https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp) to browse the server's tools, inspect its quality score, or test it online with [MCP Inspector](https://glama.ai/mcp/inspector).
