@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ImpulseHosting/impulsewatch-mcp",
+  "title": "ImpulseWatch",
+  "description": "25-tool MCP server for 5-region uptime, Playwright synthetics, live SRE diagnosis & status pages.",
+  "websiteUrl": "https://impulsewatch.io",
+  "repository": {
+    "url": "https://github.com/ImpulseHosting/impulsewatch-mcp",
+    "source": "github",
+    "id": "1487867475"
+  },
+  "version": "1.3.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@impulsewatch/mcp",
+      "version": "1.3.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "IMPULSEWATCH_API_KEY",
+          "description": "ImpulseWatch organization API key (iw_live_...)",
+          "isRequired": true,
+          "format": "string",
+          "isSecret": true
+        },
+        {
+          "name": "IMPULSEWATCH_READ_ONLY",
+          "description": "Set to true to restrict tools to read-only inspection",
+          "isRequired": false,
+          "format": "boolean",
+          "isSecret": false
+        },
+        {
+          "name": "IMPULSEWATCH_BASE_URL",
+          "description": "Optional custom ImpulseWatch API base URL (defaults to https://api.impulsewatch.io)",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
