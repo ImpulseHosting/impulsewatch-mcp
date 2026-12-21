@@ -11,7 +11,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 export const DEFAULT_API_BASE_URL = "https://api.impulsewatch.io";
-export const SERVER_VERSION = "1.3.1";
+export const SERVER_VERSION = "1.4.0";
 
 function safeId(id, label = "id") {
   const clean = String(id || "").trim();
@@ -77,6 +77,8 @@ export const MUTATING_TOOLS = new Set([
   "analyze_incident",
   "record_deploy",
   "audit_setup",
+  "poll_database",
+  "update_database_alert_rules",
 ]);
 
 export function isReadOnlyMode(opts = {}) {
@@ -389,6 +391,64 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "list_databases",
+    description: "List all monitored PostgreSQL, MySQL/MariaDB, and Valkey/Redis databases with live status, connection pool %, cache hit %, blocking locks, plan quota, and collector allowlist IPs.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "get_database",
+    description: "Inspect a monitored database's latest telemetry snapshot (slow queries, applied optimizations, dismissed/resurfaced query history, blocking lock chains, table bloat or keyspace TTL ratios) and trend time-series.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      required: ["database_id"],
+      properties: {
+        database_id: { type: "string", description: "Database UUID" },
+        range: { type: "string", enum: ["6h", "24h", "7d", "30d"], default: "24h" },
+      },
+    },
+  },
+  {
+    name: "poll_database",
+    description: "Trigger an immediate live Remote TLS telemetry poll for a monitored PostgreSQL, MySQL/MariaDB, or Valkey/Redis database.",
+    annotations: MUTATING_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      required: ["database_id"],
+      properties: {
+        database_id: { type: "string", description: "Database UUID" },
+      },
+    },
+  },
+  {
+    name: "update_database_alert_rules",
+    description: "Apply a curated Warning vs Critical preset (standard, intermediate, full) or custom alert thresholds and Warning channel routing (notify_on_warning) on a monitored database.",
+    annotations: MUTATING_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      required: ["database_id"],
+      properties: {
+        database_id: { type: "string", description: "Database UUID" },
+        alert_preset: { type: "string", enum: ["standard", "intermediate", "full"], description: "Optional preset shorthand" },
+        alert_rules: { type: "object", description: "Optional full or partial alert_rules object (conn_warn_pct, conn_crit_pct, cache_hit_warn_pct, slow_query_warn_ms, notify_on_warning, etc.)" },
+      },
+    },
+  },
+  {
+    name: "run_database_diagnostic",
+    description: "Run a strict read-only, zero-PII diagnostic command against a Remote TLS database (e.g. \\di, \\dx, \\dt+, SHOW PROCESSLIST;, INFO memory, MEMORY DOCTOR, LATENCY DOCTOR, SLOWLOG GET 10).",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      required: ["database_id", "command"],
+      properties: {
+        database_id: { type: "string", description: "Database UUID" },
+        command: { type: "string", description: "Read-only diagnostic SQL or Valkey/Redis command" },
+      },
+    },
+  },
 ];
 
 export async function dispatchToolCall(client, name, args = {}, opts = {}) {
@@ -521,6 +581,32 @@ export async function dispatchToolCall(client, name, args = {}, opts = {}) {
         notes: args.notes || "",
         trigger_source: "mcp",
       });
+    case "list_databases":
+      return client.request("GET", "/v1/databases");
+    case "get_database": {
+      const dbId = safeId(args.database_id, "database_id");
+      const allowed = new Set(["6h", "24h", "7d", "30d"]);
+      const rg = allowed.has(args.range) ? args.range : "24h";
+      return client.request("GET", `/v1/databases/${dbId}?range=${encodeURIComponent(rg)}`);
+    }
+    case "poll_database": {
+      const dbId = safeId(args.database_id, "database_id");
+      return client.request("POST", `/v1/databases/${dbId}/poll`, {});
+    }
+    case "update_database_alert_rules": {
+      const dbId = safeId(args.database_id, "database_id");
+      const payload = {};
+      if (args.alert_preset) payload.alert_preset = String(args.alert_preset);
+      if (args.alert_rules && typeof args.alert_rules === "object") payload.alert_rules = args.alert_rules;
+      return client.request("PATCH", `/v1/databases/${dbId}`, payload);
+    }
+    case "run_database_diagnostic": {
+      const dbId = safeId(args.database_id, "database_id");
+      return client.request("POST", `/v1/databases/${dbId}/psql`, {
+        command: String(args.command || "").trim(),
+        read_only: true,
+      });
+    }
     default:
       throw new Error(`Unknown tool: ${name}`);
   }

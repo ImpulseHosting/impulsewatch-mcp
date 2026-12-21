@@ -1,6 +1,6 @@
 # @impulsewatch/mcp
 
-Official zero-dependency **Model Context Protocol (MCP)** server (`v1.3.0`, 25 live tools) for **[ImpulseWatch](https://impulsewatch.io)** — the all-in-one observability platform combining **5-region quorum uptime** (Post-Quantum mTLS 1.3), **Playwright Chrome synthetics**, **0-credit Live SRE Incident Diagnosis** ("What happened?" + "How to fix it"), **75-vendor Vendor Radar**, **Status Pages v2**, 9-check security, cron heartbeats, and cookie-free RUM on flat whole-dollar pricing with **zero per-seat tax**.
+Official zero-dependency **Model Context Protocol (MCP)** server (`v1.4.0`, 30 live tools) for **[ImpulseWatch](https://impulsewatch.io)** — the all-in-one observability platform combining **5-region quorum uptime** (Post-Quantum mTLS 1.3), **Playwright Chrome synthetics**, **0-credit Live SRE Incident Diagnosis** ("What happened?" + "How to fix it"), **75-vendor Vendor Radar**, **Status Pages v2**, 9-check security, cron heartbeats, and cookie-free RUM on flat whole-dollar pricing with **zero per-seat tax**.
 
 Connect Claude Code, Cursor, OpenAI Codex, Windsurf, or Antigravity directly to your live monitors, SLA telemetry, incidents, Vendor Radar dependencies, Monitor Groups, AI Intelligence briefs, escalation ladders, audit logs, and maintenance windows.
 
@@ -56,12 +56,13 @@ Restrict the server to the **16 read-only tools** (hiding and blocking all 9 mut
 - `record_deploy` — Log a release marker (commit SHA, PR, changed files, diff summary)
 - `audit_setup` — Cross-check Nginx/Caddy/Docker/Kubernetes/Cloudflare configs against live telemetry
 
+### Database Monitoring (5)
+- `list_databases` — List PostgreSQL, MySQL/MariaDB, and Valkey/Redis monitors with live health, pool %, cache hit %, locks, quota, and collector allowlist IPs
+- `get_database` — Inspect full telemetry snapshot (slow queries, applied optimizations, dismissed/resurfaced query history, blocking locks, bloat/keyspace TTLs) and trend charts
+- `poll_database` — Trigger an immediate live Remote TLS telemetry poll
+- `update_database_alert_rules` — Apply Standard / Intermediate / Full SRE presets or custom Warning vs Critical thresholds & `notify_on_warning`
+- `run_database_diagnostic` — Execute strict read-only zero-PII diagnostic commands (`\di`, `\dx`, `\dt+`, `SHOW PROCESSLIST;`, `INFO memory`, `MEMORY DOCTOR`, `LATENCY DOCTOR`, `SLOWLOG GET 10`)
+
 ## License
 
 MIT — Practical Objects, LLC dba Impulse Hosting.
-
-## Glama MCP Server Listing
-
-[![ImpulseHosting/impulsewatch-mcp MCP server](https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp/badges/score.svg)](https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp)
-
-View the [impulsewatch-mcp listing on Glama](https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp) to browse the server's tools, inspect its quality score, or test it online with [MCP Inspector](https://glama.ai/mcp/inspector).

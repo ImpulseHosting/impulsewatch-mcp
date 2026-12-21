@@ -62,6 +62,18 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
         if (url.includes("/v1/intelligence/audit-setup")) {
           return new Response(JSON.stringify({ ok: true, brief: { id: "br_3", kind: "setup_audit", summary: "Nginx proxy_read_timeout too low" } }), { status: 200 });
         }
+        if (url.includes("/v1/databases/db_1/poll")) {
+          return new Response(JSON.stringify({ ok: true, database: { id: "db_1", status: "up" } }), { status: 200 });
+        }
+        if (url.includes("/v1/databases/db_1/psql")) {
+          return new Response(JSON.stringify({ ok: true, read_only: true, rows: [["users", "idx_users_lower_email"]] }), { status: 200 });
+        }
+        if (url.includes("/v1/databases/db_1")) {
+          return new Response(JSON.stringify({ database: { id: "db_1", name: "Prod PG", engine: "postgres", status: "up" }, snapshots: [] }), { status: 200 });
+        }
+        if (url.includes("/v1/databases")) {
+          return new Response(JSON.stringify({ databases: [{ id: "db_1", name: "Prod PG", engine: "postgres", status: "up" }], quota: { used: 1, limit: 10 } }), { status: 200 });
+        }
         if (url.includes("/v1/deploys")) {
           return new Response(JSON.stringify({ ok: true, deploy: { id: "dep_1", service: "checkout-api", commit_sha: "a1b2c3d" } }), { status: 201 });
         }
@@ -74,7 +86,12 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
 
     const list = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" }, client);
     assert.equal(list.result.tools.length, MCP_TOOLS.length);
-    assert.equal(MCP_TOOLS.length, 25);
+    assert.equal(MCP_TOOLS.length, 30);
+    assert.ok(list.result.tools.some((t) => t.name === "list_databases"));
+    assert.ok(list.result.tools.some((t) => t.name === "get_database"));
+    assert.ok(list.result.tools.some((t) => t.name === "poll_database"));
+    assert.ok(list.result.tools.some((t) => t.name === "update_database_alert_rules"));
+    assert.ok(list.result.tools.some((t) => t.name === "run_database_diagnostic"));
     assert.ok(list.result.tools.some((t) => t.name === "create_maintenance_window"));
     assert.ok(list.result.tools.some((t) => t.name === "run_live_probe"));
     assert.ok(list.result.tools.some((t) => t.name === "get_monitor_sla"));
@@ -220,6 +237,19 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     );
     assert.equal(auditLogs.result.isError, false);
     assert.ok(requests.some((r) => r.url.includes("/v1/audit-log?limit=10&category=changes&q=monitor")));
+
+    // Database Monitoring MCP tools (5 tools -> 30 total)
+    assert.equal(MCP_TOOLS.length, 30);
+    const dbList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 27, method: "tools/call", params: { name: "list_databases", arguments: {} } }, client);
+    assert.equal(dbList.result.isError, false);
+    const dbGet = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 28, method: "tools/call", params: { name: "get_database", arguments: { database_id: "db_1", range: "7d" } } }, client);
+    assert.equal(dbGet.result.isError, false);
+    const dbDiag = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 29, method: "tools/call", params: { name: "run_database_diagnostic", arguments: { database_id: "db_1", command: "\\di" } } }, client, { readOnly: true });
+    assert.equal(dbDiag.result.isError, false);
+    const dbPollBlocked = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 30, method: "tools/call", params: { name: "poll_database", arguments: { database_id: "db_1" } } }, client, { readOnly: true });
+    assert.equal(dbPollBlocked.result.isError, true);
+    const dbRules = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 31, method: "tools/call", params: { name: "update_database_alert_rules", arguments: { database_id: "db_1", alert_preset: "intermediate" } } }, client);
+    assert.equal(dbRules.result.isError, false);
 
     // P1-30: create_monitor schema exposes all 13 valid types (smtp/imap/pop3, no ssl)
     const createMonitorTool = MCP_TOOLS.find((t) => t.name === "create_monitor");
