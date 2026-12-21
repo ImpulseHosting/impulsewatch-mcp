@@ -77,6 +77,24 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
         if (url.includes("/v1/deploys")) {
           return new Response(JSON.stringify({ ok: true, deploy: { id: "dep_1", service: "checkout-api", commit_sha: "a1b2c3d" } }), { status: 201 });
         }
+        if (url.includes("/v1/locations")) {
+          return new Response(JSON.stringify({ locations: [{ region: "us-central", city: "Dallas, TX" }, { region: "us-west", city: "Silicon Valley, CA" }], active_count: 5 }), { status: 200 });
+        }
+        if (url.includes("/v1/incidents/INC-1042/diagnose")) {
+          return new Response(JSON.stringify({ incident_id: "INC-1042", credits_charged: 0, what_happened: "HTTP 503" }), { status: 200 });
+        }
+        if (url.includes("/v1/agents")) {
+          return new Response(JSON.stringify({ agents: [{ id: "agt_1", hostname: "prod-web-01" }], quota: { plan: "agency", limit: 25, used: 1 } }), { status: 200 });
+        }
+        if (url.includes("/v1/synthetics/syn_1/run")) {
+          return new Response(JSON.stringify({ run_id: "run_1", success: true }), { status: 200 });
+        }
+        if (url.includes("/v1/synthetics")) {
+          return new Response(JSON.stringify({ synthetics: [{ id: "syn_1", name: "Checkout Flow" }] }), { status: 200 });
+        }
+        if (url.includes("/v1/rum/sites")) {
+          return new Response(JSON.stringify({ sites: [{ id: "rum_1", name: "Storefront" }] }), { status: 200 });
+        }
         return new Response("{}", { status: 200 });
       },
     });
@@ -86,7 +104,13 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
 
     const list = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" }, client);
     assert.equal(list.result.tools.length, MCP_TOOLS.length);
-    assert.equal(MCP_TOOLS.length, 30);
+    assert.equal(MCP_TOOLS.length, 36);
+    assert.ok(list.result.tools.some((t) => t.name === "list_locations"));
+    assert.ok(list.result.tools.some((t) => t.name === "diagnose_incident"));
+    assert.ok(list.result.tools.some((t) => t.name === "list_agents"));
+    assert.ok(list.result.tools.some((t) => t.name === "list_synthetics"));
+    assert.ok(list.result.tools.some((t) => t.name === "trigger_synthetic_run"));
+    assert.ok(list.result.tools.some((t) => t.name === "list_rum_sites"));
     assert.ok(list.result.tools.some((t) => t.name === "list_databases"));
     assert.ok(list.result.tools.some((t) => t.name === "get_database"));
     assert.ok(list.result.tools.some((t) => t.name === "poll_database"));
@@ -238,8 +262,8 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     assert.equal(auditLogs.result.isError, false);
     assert.ok(requests.some((r) => r.url.includes("/v1/audit-log?limit=10&category=changes&q=monitor")));
 
-    // Database Monitoring MCP tools (5 tools -> 30 total)
-    assert.equal(MCP_TOOLS.length, 30);
+    // Database Monitoring + Full Platform Parity MCP tools (36 total)
+    assert.equal(MCP_TOOLS.length, 36);
     const dbList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 27, method: "tools/call", params: { name: "list_databases", arguments: {} } }, client);
     assert.equal(dbList.result.isError, false);
     const dbGet = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 28, method: "tools/call", params: { name: "get_database", arguments: { database_id: "db_1", range: "7d" } } }, client);
@@ -250,6 +274,22 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     assert.equal(dbPollBlocked.result.isError, true);
     const dbRules = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 31, method: "tools/call", params: { name: "update_database_alert_rules", arguments: { database_id: "db_1", alert_preset: "intermediate" } } }, client);
     assert.equal(dbRules.result.isError, false);
+
+    const locRes = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 32, method: "tools/call", params: { name: "list_locations", arguments: {} } }, client, { readOnly: true });
+    assert.equal(locRes.result.isError, false);
+    assert.match(locRes.result.content[0].text, /Silicon Valley/);
+    const diagRes = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 33, method: "tools/call", params: { name: "diagnose_incident", arguments: { incident_id: "INC-1042" } } }, client, { readOnly: true });
+    assert.equal(diagRes.result.isError, false);
+    const agentsRes = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 34, method: "tools/call", params: { name: "list_agents", arguments: {} } }, client, { readOnly: true });
+    assert.equal(agentsRes.result.isError, false);
+    const synListRes = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 35, method: "tools/call", params: { name: "list_synthetics", arguments: {} } }, client, { readOnly: true });
+    assert.equal(synListRes.result.isError, false);
+    const synRunBlocked = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 36, method: "tools/call", params: { name: "trigger_synthetic_run", arguments: { synthetic_id: "syn_1" } } }, client, { readOnly: true });
+    assert.equal(synRunBlocked.result.isError, true);
+    const synRunOk = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 37, method: "tools/call", params: { name: "trigger_synthetic_run", arguments: { synthetic_id: "syn_1" } } }, client);
+    assert.equal(synRunOk.result.isError, false);
+    const rumRes = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 38, method: "tools/call", params: { name: "list_rum_sites", arguments: {} } }, client, { readOnly: true });
+    assert.equal(rumRes.result.isError, false);
 
     // P1-30: create_monitor schema exposes all 13 valid types (smtp/imap/pop3, no ssl)
     const createMonitorTool = MCP_TOOLS.find((t) => t.name === "create_monitor");

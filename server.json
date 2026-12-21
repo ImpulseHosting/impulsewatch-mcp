@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ImpulseHosting/impulsewatch-mcp",
   "title": "ImpulseWatch",
-  "description": "30-tool MCP server for 5-region uptime, database monitoring, live SRE diagnosis & status pages.",
+  "description": "36-tool MCP server for 5-region uptime, databases, synthetics, RUM, live SRE & status pages.",
   "websiteUrl": "https://impulsewatch.io",
   "repository": {
     "url": "https://github.com/ImpulseHosting/impulsewatch-mcp",
     "source": "github",
     "id": "1487867475"
   },
-  "version": "1.4.0",
+  "version": "1.5.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@impulsewatch/mcp",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "transport": {
         "type": "stdio"
       },

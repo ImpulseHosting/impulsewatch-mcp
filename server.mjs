@@ -11,7 +11,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 export const DEFAULT_API_BASE_URL = "https://api.impulsewatch.io";
-export const SERVER_VERSION = "1.4.0";
+export const SERVER_VERSION = "1.5.0";
 
 function safeId(id, label = "id") {
   const clean = String(id || "").trim();
@@ -79,6 +79,7 @@ export const MUTATING_TOOLS = new Set([
   "audit_setup",
   "poll_database",
   "update_database_alert_rules",
+  "trigger_synthetic_run",
 ]);
 
 export function isReadOnlyMode(opts = {}) {
@@ -449,6 +450,54 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "list_locations",
+    description: "List all active global ImpulseWatch Post-Quantum mTLS probe regions (Dallas, Newark, Silicon Valley, Frankfurt, Singapore) and the static probe IP allowlist feed URL.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "diagnose_incident",
+    description: "Run an instant 0-credit Live SRE Incident Diagnosis (<100ms, accepts incident UUID or INC-XXXX) across all 12 monitor types returning what_happened, how_to_fix, redirect chains, TLS cert details, security headers, and candidate DOM selectors.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      required: ["incident_id"],
+      properties: {
+        incident_id: { type: "string", description: "Incident UUID or human code (e.g. INC-1042)" },
+      },
+    },
+  },
+  {
+    name: "list_agents",
+    description: "List enrolled Linux Server Monitoring Agents (CPU, RAM, disk, load, online/offline status) and plan quota metadata (Pro/Agency/Scale).",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "list_synthetics",
+    description: "List configured Playwright Headless Chromium synthetic page-speed and multi-step transaction monitors.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "trigger_synthetic_run",
+    description: "Trigger an immediate on-demand Playwright Headless Chromium synthetic run (returns LCP/FCP/CLS/TTFB metrics and signed artifact links).",
+    annotations: MUTATING_ANNOTATIONS,
+    inputSchema: {
+      type: "object",
+      required: ["synthetic_id"],
+      properties: {
+        synthetic_id: { type: "string", description: "Synthetic monitor UUID" },
+      },
+    },
+  },
+  {
+    name: "list_rum_sites",
+    description: "List configured cookie-free Real User Monitoring (RUM) sites and origin allowlists.",
+    annotations: READ_ONLY_ANNOTATIONS,
+    inputSchema: { type: "object", properties: {} },
+  },
 ];
 
 export async function dispatchToolCall(client, name, args = {}, opts = {}) {
@@ -607,6 +656,18 @@ export async function dispatchToolCall(client, name, args = {}, opts = {}) {
         read_only: true,
       });
     }
+    case "list_locations":
+      return client.request("GET", "/v1/locations");
+    case "diagnose_incident":
+      return client.request("GET", `/v1/incidents/${safeId(args.incident_id, "incident_id")}/diagnose`);
+    case "list_agents":
+      return client.request("GET", "/v1/agents");
+    case "list_synthetics":
+      return client.request("GET", "/v1/synthetics");
+    case "trigger_synthetic_run":
+      return client.request("POST", `/v1/synthetics/${safeId(args.synthetic_id, "synthetic_id")}/run`, {});
+    case "list_rum_sites":
+      return client.request("GET", "/v1/rum/sites");
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
