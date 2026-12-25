@@ -11,7 +11,8 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 export const DEFAULT_API_BASE_URL = "https://api.impulsewatch.io";
-export const SERVER_VERSION = "1.5.0";
+export const SERVER_VERSION = "1.6.0";
+export const SUPPORTED_PROTOCOL_VERSIONS = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
 
 function safeId(id, label = "id") {
   const clean = String(id || "").trim();
@@ -80,6 +81,7 @@ export const MUTATING_TOOLS = new Set([
   "poll_database",
   "update_database_alert_rules",
   "trigger_synthetic_run",
+  "create_private_probe",
 ]);
 
 export function isReadOnlyMode(opts = {}) {
@@ -120,7 +122,8 @@ export const MCP_TOOLS = [
   {
     name: "get_dashboard_overview",
     description: "Get fleet-wide availability %, average latency, open incidents, and per-monitor uptime metrics for a time range (24h, 7d, 30d, 90d).",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "Get Dashboard Overview",
+    annotations: { title: "Get Dashboard Overview", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       properties: {
@@ -131,13 +134,15 @@ export const MCP_TOOLS = [
   {
     name: "list_monitors",
     description: "List all monitors in the ImpulseWatch organization with status, type, target, and interval.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Monitors",
+    annotations: { title: "List Monitors", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "create_monitor",
     description: "Create a new multi-region ImpulseWatch monitor (http, api, heartbeat, security, dns, domain, dnsbl, tcp, icmp, udp, smtp, imap, pop3).",
-    annotations: MUTATING_ANNOTATIONS,
+    title: "Create Monitor",
+    annotations: { title: "Create Monitor", ...MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["name", "type", "target"],
@@ -155,7 +160,8 @@ export const MCP_TOOLS = [
   {
     name: "run_live_probe",
     description: "Trigger an immediate on-demand multi-region probe check for a monitor (ideal after pushing a hotfix).",
-    annotations: MUTATING_ANNOTATIONS,
+    title: "Run Live Multi-Region Probe",
+    annotations: { title: "Run Live Multi-Region Probe", ...MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["monitor_id"],
@@ -167,7 +173,8 @@ export const MCP_TOOLS = [
   {
     name: "get_monitor_sla",
     description: "Get exact monotonic outage-only SLA percentages (24h, 7d, 30d, 90d) and average latency for a specific monitor.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "Get Monitor SLA Report",
+    annotations: { title: "Get Monitor SLA Report", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["monitor_id"],
@@ -179,7 +186,8 @@ export const MCP_TOOLS = [
   {
     name: "list_incidents",
     description: "List active and recent incidents with root cause, affected regions, and resolution duration.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Incidents",
+    annotations: { title: "List Incidents", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       properties: { limit: { type: "integer", minimum: 1, maximum: 100, default: 25 } },
@@ -188,7 +196,8 @@ export const MCP_TOOLS = [
   {
     name: "acknowledge_incident",
     description: "Acknowledge an open incident to halt further escalation ladder pages.",
-    annotations: DESTRUCTIVE_MUTATING_ANNOTATIONS,
+    title: "Acknowledge Incident",
+    annotations: { title: "Acknowledge Incident", ...DESTRUCTIVE_MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["incident_id"],
@@ -201,7 +210,8 @@ export const MCP_TOOLS = [
   {
     name: "toggle_monitor_pause",
     description: "Pause or resume a monitor by ID (pausing silences outage alerting for that monitor).",
-    annotations: DESTRUCTIVE_MUTATING_ANNOTATIONS,
+    title: "Pause or Resume Monitor",
+    annotations: { title: "Pause or Resume Monitor", ...DESTRUCTIVE_MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["monitor_id", "action"],
@@ -214,31 +224,36 @@ export const MCP_TOOLS = [
   {
     name: "list_alert_channels",
     description: "List configured alert channels (Email, Slack, Discord, PagerDuty, Twilio SMS/Voice, Webhooks, etc.).",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Alert Channels",
+    annotations: { title: "List Alert Channels", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "list_escalation_policies",
     description: "List escalation ladders and notification tiers.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Escalation Policies",
+    annotations: { title: "List Escalation Policies", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "list_status_pages",
     description: "List public and private status pages with domains and linked monitor counts.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Status Pages",
+    annotations: { title: "List Status Pages", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "list_maintenance_windows",
     description: "List active and scheduled maintenance windows.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Maintenance Windows",
+    annotations: { title: "List Maintenance Windows", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "create_maintenance_window",
     description: "Open a maintenance window (suppresses alerting for targeted monitors during the window).",
-    annotations: DESTRUCTIVE_MUTATING_ANNOTATIONS,
+    title: "Create Maintenance Window",
+    annotations: { title: "Create Maintenance Window", ...DESTRUCTIVE_MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["name", "starts_at", "ends_at"],
@@ -254,7 +269,8 @@ export const MCP_TOOLS = [
   {
     name: "list_audit_logs",
     description: "List recent organization audit events (including escalation triggers, monitor changes, and API actions).",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Audit Logs",
+    annotations: { title: "List Audit Logs", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       properties: {
@@ -268,13 +284,15 @@ export const MCP_TOOLS = [
   {
     name: "list_vendor_radar",
     description: "List monitored external SaaS/Cloud/VPS/AI providers on Vendor Radar with live status, active Early Warning Signals, 30-day reliability %, snooze state, and quota.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Vendor Radar Monitors",
+    annotations: { title: "List Vendor Radar Monitors", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "list_vendor_radar_events",
     description: "List recent upstream external vendor status transitions, outages, recoveries, and maintenance notices.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Vendor Radar Events",
+    annotations: { title: "List Vendor Radar Events", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       properties: {
@@ -285,13 +303,15 @@ export const MCP_TOOLS = [
   {
     name: "get_vendor_radar_suggestions",
     description: "Auto-detect external SaaS/Cloud providers from workspace monitors and DNS records (1-click stack suggestions).",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "Get Vendor Radar Suggestions",
+    annotations: { title: "Get Vendor Radar Suggestions", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "snooze_vendor_radar",
     description: "Temporarily snooze (mute) alert notifications for a Vendor Radar subscription for a specified duration in minutes (0 to unmute).",
-    annotations: MUTATING_ANNOTATIONS,
+    title: "Snooze Vendor Radar Alerts",
+    annotations: { title: "Snooze Vendor Radar Alerts", ...MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["vendor_monitor_id", "mute_minutes"],
@@ -304,19 +324,22 @@ export const MCP_TOOLS = [
   {
     name: "list_monitor_groups",
     description: "List Monitor Groups with colors, descriptions, and member monitor/vendor/agent/RUM IDs.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Monitor Groups",
+    annotations: { title: "List Monitor Groups", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "get_intelligence_status",
     description: "Inspect ImpulseWatch AI Intelligence status, trial/monthly brief & setup audit allowances, open anomaly count, and AI Data Terms status.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "Get AI Intelligence Status",
+    annotations: { title: "Get AI Intelligence Status", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "list_anomalies",
     description: "List Stage 1 statistical latency/error anomalies, security/TLS/DNS/header setup drifts, and host resource forecasts.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Detected Anomalies",
+    annotations: { title: "List Detected Anomalies", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       properties: {
@@ -329,7 +352,8 @@ export const MCP_TOOLS = [
   {
     name: "get_intelligence_briefs",
     description: "Retrieve structured ImpulseWatch AI Root Cause Briefs & Setup Audits (includes root_cause_category, suspected_deploy, correlated_signals, remediation_steps, and agent_prompt_context).",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List AI Intelligence Briefs",
+    annotations: { title: "List AI Intelligence Briefs", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       properties: {
@@ -343,7 +367,8 @@ export const MCP_TOOLS = [
   {
     name: "analyze_incident",
     description: "Run ImpulseWatch AI root cause & deploy regression analysis on an incident, anomaly, monitor, or deploy (reuses correlated brief within 30m for 0 credits unless force_refresh=true).",
-    annotations: MUTATING_ANNOTATIONS,
+    title: "Run AI Incident Root-Cause Analysis",
+    annotations: { title: "Run AI Incident Root-Cause Analysis", ...MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       properties: {
@@ -359,7 +384,8 @@ export const MCP_TOOLS = [
   {
     name: "record_deploy",
     description: "Record a production/staging release marker (commit SHA, PR title, changed files, diff summary) so AI Intelligence correlates regressions to the exact commit.",
-    annotations: MUTATING_ANNOTATIONS,
+    title: "Record Deployment Event",
+    annotations: { title: "Record Deployment Event", ...MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["service"],
@@ -379,7 +405,8 @@ export const MCP_TOOLS = [
   {
     name: "audit_setup",
     description: "Cross-check infrastructure/runtime config snippets (Nginx, Caddy, Docker, Kubernetes, Cloudflare, TLS/DNS) against live monitor telemetry & security snapshots (secrets are auto-scrubbed; max 256 KB).",
-    annotations: MUTATING_ANNOTATIONS,
+    title: "Audit Infrastructure Configuration",
+    annotations: { title: "Audit Infrastructure Configuration", ...MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["content"],
@@ -395,13 +422,15 @@ export const MCP_TOOLS = [
   {
     name: "list_databases",
     description: "List all monitored PostgreSQL, MySQL/MariaDB, and Valkey/Redis databases with live status, connection pool %, cache hit %, blocking locks, plan quota, and collector allowlist IPs.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Monitored Databases",
+    annotations: { title: "List Monitored Databases", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "get_database",
     description: "Inspect a monitored database's latest telemetry snapshot (slow queries, applied optimizations, dismissed/resurfaced query history, blocking lock chains, table bloat or keyspace TTL ratios) and trend time-series.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "Get Database Telemetry",
+    annotations: { title: "Get Database Telemetry", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["database_id"],
@@ -414,7 +443,8 @@ export const MCP_TOOLS = [
   {
     name: "poll_database",
     description: "Trigger an immediate live Remote TLS telemetry poll for a monitored PostgreSQL, MySQL/MariaDB, or Valkey/Redis database.",
-    annotations: MUTATING_ANNOTATIONS,
+    title: "Trigger Database Poll",
+    annotations: { title: "Trigger Database Poll", ...MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["database_id"],
@@ -426,7 +456,8 @@ export const MCP_TOOLS = [
   {
     name: "update_database_alert_rules",
     description: "Apply a curated Warning vs Critical preset (standard, intermediate, full) or custom alert thresholds and Warning channel routing (notify_on_warning) on a monitored database.",
-    annotations: MUTATING_ANNOTATIONS,
+    title: "Update Database Alert Rules",
+    annotations: { title: "Update Database Alert Rules", ...MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["database_id"],
@@ -440,7 +471,8 @@ export const MCP_TOOLS = [
   {
     name: "run_database_diagnostic",
     description: "Run a strict read-only, zero-PII diagnostic command against a Remote TLS database (e.g. \\di, \\dx, \\dt+, SHOW PROCESSLIST;, INFO memory, MEMORY DOCTOR, LATENCY DOCTOR, SLOWLOG GET 10).",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "Run Read-Only Database Diagnostic",
+    annotations: { title: "Run Read-Only Database Diagnostic", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["database_id", "command"],
@@ -452,14 +484,16 @@ export const MCP_TOOLS = [
   },
   {
     name: "list_locations",
-    description: "List all active global ImpulseWatch Post-Quantum mTLS probe regions (Dallas, Newark, Silicon Valley, Frankfurt, Singapore) and the static probe IP allowlist feed URL.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    description: "List all 8 active global ImpulseWatch Post-Quantum mTLS probe regions (Dallas, Newark, Silicon Valley, Frankfurt, London, Helsinki, Singapore, Sydney), US/EU Chromium workers, any org-owned Private VPC probes, and the static probe IP allowlist feed URL.",
+    title: "List Probe Locations & IPs",
+    annotations: { title: "List Probe Locations & IPs", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "diagnose_incident",
     description: "Run an instant 0-credit Live SRE Incident Diagnosis (<100ms, accepts incident UUID or INC-XXXX) across all 12 monitor types returning what_happened, how_to_fix, redirect chains, TLS cert details, security headers, and candidate DOM selectors.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "Diagnose Incident (0-Credit Live SRE)",
+    annotations: { title: "Diagnose Incident (0-Credit Live SRE)", ...READ_ONLY_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["incident_id"],
@@ -471,19 +505,22 @@ export const MCP_TOOLS = [
   {
     name: "list_agents",
     description: "List enrolled Linux Server Monitoring Agents (CPU, RAM, disk, load, online/offline status) and plan quota metadata (Pro/Agency/Scale).",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Linux Server Agents",
+    annotations: { title: "List Linux Server Agents", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "list_synthetics",
     description: "List configured Playwright Headless Chromium synthetic page-speed and multi-step transaction monitors.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Browser Synthetic Checks",
+    annotations: { title: "List Browser Synthetic Checks", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "trigger_synthetic_run",
     description: "Trigger an immediate on-demand Playwright Headless Chromium synthetic run (returns LCP/FCP/CLS/TTFB metrics and signed artifact links).",
-    annotations: MUTATING_ANNOTATIONS,
+    title: "Trigger Synthetic Browser Run",
+    annotations: { title: "Trigger Synthetic Browser Run", ...MUTATING_ANNOTATIONS },
     inputSchema: {
       type: "object",
       required: ["synthetic_id"],
@@ -495,8 +532,78 @@ export const MCP_TOOLS = [
   {
     name: "list_rum_sites",
     description: "List configured cookie-free Real User Monitoring (RUM) sites and origin allowlists.",
-    annotations: READ_ONLY_ANNOTATIONS,
+    title: "List Real User Monitoring Sites",
+    annotations: { title: "List Real User Monitoring Sites", ...READ_ONLY_ANNOTATIONS },
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "list_oncall_schedules",
+    description: "List org-scoped On-Call Calendar Rotation schedules, live Who's On-Call Now resolution, shift overrides, 14-day timelines, and RFC 5545 iCal (.ics) feed URLs.",
+    title: "List On-Call Schedules",
+    annotations: { title: "List On-Call Schedules", ...READ_ONLY_ANNOTATIONS },
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "who_is_on_call",
+    description: "Resolve the currently active on-call responder (accounting for DST-aware rotations and active vacation/swap overrides) for a specific On-Call schedule UUID.",
+    title: "Check Who Is Currently On Call",
+    annotations: { title: "Check Who Is Currently On Call", ...READ_ONLY_ANNOTATIONS },
+    inputSchema: {
+      type: "object",
+      required: ["schedule_id"],
+      properties: {
+        schedule_id: { type: "string", description: "On-Call Schedule UUID" },
+      },
+    },
+  },
+  {
+    name: "list_private_probes",
+    description: "List registered outbound-only Private VPC / Internal Probe agents (status, region key private:<slug>, hostname, version, last_seen_at, checks_executed).",
+    title: "List Private VPC Probes",
+    annotations: { title: "List Private VPC Probes", ...READ_ONLY_ANNOTATIONS },
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "create_private_probe",
+    description: "Register a new outbound-only Private VPC / Internal Probe agent (Pro+ plan) and return its one-time iw_pp_ token plus 1-line Linux systemd installer and Docker commands.",
+    title: "Register Private VPC Probe",
+    annotations: { title: "Register Private VPC Probe", ...MUTATING_ANNOTATIONS },
+    inputSchema: {
+      type: "object",
+      required: ["name"],
+      properties: {
+        name: { type: "string", description: "Display name (e.g. Impulse Core VPC Dallas)" },
+        slug: { type: "string", description: "Optional lowercase slug (exposed as region private:<slug>)" },
+        description: { type: "string", description: "Optional description of monitored internal services" },
+        allow_private_targets: { type: "boolean", description: "Allow RFC1918/internal targets when monitor is exclusively bound to private probes (default true)" },
+      },
+    },
+  },
+  {
+    name: "list_incident_groups",
+    description: "List correlated incident clusters (COR-N) grouped deterministically across topology dependencies, shared hosts/IPs, and monitor group bursts.",
+    title: "List Correlated Incident Groups",
+    annotations: { title: "List Correlated Incident Groups", ...READ_ONLY_ANNOTATIONS },
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: { type: "string", enum: ["open", "resolved", "all"], description: "Filter by group status (default open)" },
+        limit: { type: "integer", description: "Max groups to return (1-100, default 25)" },
+      },
+    },
+  },
+  {
+    name: "diagnose_incident_group",
+    description: "Run 0-credit deterministic cascade root-cause diagnosis on a correlated incident group UUID (returns root cause monitor, blast radius, and ordered cascade timeline).",
+    title: "Diagnose Correlated Incident Cascade",
+    annotations: { title: "Diagnose Correlated Incident Cascade", ...READ_ONLY_ANNOTATIONS },
+    inputSchema: {
+      type: "object",
+      required: ["group_id"],
+      properties: {
+        group_id: { type: "string", description: "Correlated Incident Group UUID" },
+      },
+    },
   },
 ];
 
@@ -668,6 +775,26 @@ export async function dispatchToolCall(client, name, args = {}, opts = {}) {
       return client.request("POST", `/v1/synthetics/${safeId(args.synthetic_id, "synthetic_id")}/run`, {});
     case "list_rum_sites":
       return client.request("GET", "/v1/rum/sites");
+    case "list_oncall_schedules":
+      return client.request("GET", "/v1/oncall-schedules");
+    case "who_is_on_call":
+      return client.request("GET", `/v1/oncall-schedules/${safeId(args.schedule_id, "schedule_id")}/who-is-on-call`);
+    case "list_private_probes":
+      return client.request("GET", "/v1/private-probes");
+    case "create_private_probe":
+      return client.request("POST", "/v1/private-probes", {
+        name: String(args.name || "").trim(),
+        slug: args.slug ? String(args.slug).trim() : "",
+        description: args.description ? String(args.description).trim() : "",
+        allow_private_targets: args.allow_private_targets !== undefined ? Boolean(args.allow_private_targets) : true,
+      });
+    case "list_incident_groups": {
+      const st = String(args.status || "open").trim().toLowerCase();
+      const lim = Math.max(1, Math.min(100, Number(args.limit) || 25));
+      return client.request("GET", `/v1/incident-groups?status=${encodeURIComponent(st)}&limit=${lim}`);
+    }
+    case "diagnose_incident_group":
+      return client.request("GET", `/v1/incident-groups/${safeId(args.group_id, "group_id")}/diagnose`);
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
@@ -682,21 +809,32 @@ export async function handleJsonRpcMessage(msg, client, opts = {}) {
     };
   }
   const { id, method, params } = msg;
-  if (method === "notifications/initialized") {
+  if (method === "notifications/initialized" || (typeof method === "string" && method.startsWith("notifications/"))) {
     return null;
   }
   const readOnly = isReadOnlyMode(opts);
   try {
+    if (method === "ping") {
+      return { jsonrpc: "2.0", id, result: {} };
+    }
     if (method === "initialize") {
+      const requested = typeof params?.protocolVersion === "string" ? params.protocolVersion.trim() : "";
+      const negotiated = SUPPORTED_PROTOCOL_VERSIONS.has(requested) ? requested : "2025-03-26";
       return {
         jsonrpc: "2.0",
         id,
         result: {
-          protocolVersion: "2024-11-05",
+          protocolVersion: negotiated,
           capabilities: { tools: {} },
           serverInfo: { name: "impulsewatch-mcp", version: SERVER_VERSION },
         },
       };
+    }
+    if (method === "resources/list") {
+      return { jsonrpc: "2.0", id, result: { resources: [] } };
+    }
+    if (method === "prompts/list") {
+      return { jsonrpc: "2.0", id, result: { prompts: [] } };
     }
     if (method === "tools/list") {
       const tools = readOnly

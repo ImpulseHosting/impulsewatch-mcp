@@ -1,8 +1,8 @@
 {
   "name": "@impulsewatch/mcp",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "mcpName": "io.github.ImpulseHosting/impulsewatch-mcp",
-  "description": "Official zero-dependency Model Context Protocol (MCP) server for ImpulseWatch (36 live tools) — connect Claude Code, Cursor, Codex, and Windsurf to live monitors, 5-region probe locations, databases, synthetics, Linux agents, RUM, instant SRE diagnosis, and status pages.",
+  "description": "Official zero-dependency Model Context Protocol (MCP) server for ImpulseWatch (42 live tools) — connect ChatGPT, Claude, Cursor, Codex, VS Code, and Antigravity via Hosted Remote OAuth 2.1 (https://mcp.impulsewatch.io/mcp) or local stdio.",
   "type": "module",
   "main": "./server.mjs",
   "bin": {

@@ -1,12 +1,20 @@
 # @impulsewatch/mcp
 
-Official zero-dependency **Model Context Protocol (MCP)** server (`v1.5.0`, 36 live tools) for **[ImpulseWatch](https://impulsewatch.io)** — the all-in-one observability platform combining **5-region quorum uptime & probe locations**, **Zero-PII PostgreSQL/MySQL/Valkey database monitoring**, **Playwright Chrome synthetics**, **Linux server agents**, **0-credit Live SRE Incident Diagnosis**, **75-vendor Vendor Radar**, **Status Pages v2**, 9-check security, cron heartbeats, and cookie-free RUM on flat whole-dollar pricing with **zero per-seat tax**.
+Official zero-dependency **Model Context Protocol (MCP)** server (`v1.6.0`, **42 live tools**) for **[ImpulseWatch](https://impulsewatch.io)** — combining **8-region quorum uptime & probe locations**, **On-Call Calendar Rotations**, **Private VPC & Internal Probes**, **Incident Correlation (`COR-N`)**, **Zero-PII PostgreSQL/MySQL/Valkey database diagnostics**, **Playwright Chrome synthetics**, **Linux server agents**, **Live SRE Incident Diagnosis**, **Vendor Radar**, **Status Pages v2**, and cookie-free RUM.
 
-Connect Claude Code, Cursor, OpenAI Codex, Windsurf, or Antigravity directly to your live monitors, SLA telemetry, incidents, Vendor Radar dependencies, Monitor Groups, AI Intelligence briefs, escalation ladders, audit logs, and maintenance windows.
+Connect ChatGPT, Claude, Cursor, OpenAI Codex, Windsurf, or Antigravity via **Hosted Remote OAuth 2.1 (`https://mcp.impulsewatch.io/mcp`)** or local `stdio`.
 
-**Links:** [Homepage](https://impulsewatch.io) · [Pricing](https://impulsewatch.io/pricing) · [Docs](https://docs.impulsewatch.io) ([MCP Guide](https://docs.impulsewatch.io/developers/sdks#mcp-server)) · [llms.txt](https://impulsewatch.io/llms.txt) · [Agent Skill](https://docs.impulsewatch.io/SKILL.md)
+**Links:** [Homepage](https://impulsewatch.io) · [Hosted MCP](https://mcp.impulsewatch.io) · [Docs](https://docs.impulsewatch.io/developers/terraform-mcp) · [llms.txt](https://impulsewatch.io/llms.txt) · [Agent Skill](https://docs.impulsewatch.io/SKILL.md)
 
-## Usage
+## Option 1: Hosted Remote MCP (Recommended — OAuth 2.1 + PKCE)
+
+Connect any Streamable HTTP MCP client (Claude, ChatGPT, Cursor, VS Code, Windsurf) directly with 1-click OAuth:
+
+- **Server URL:** `https://mcp.impulsewatch.io/mcp`
+- **Auth:** OAuth 2.1 + PKCE (`S256`) + RFC 7591 Dynamic Client Registration (`app.impulsewatch.io/auth/mcp`)
+- Supports both **Full Workspace Access (Editor)** and **Read-Only Inspection (Viewer)** scopes.
+
+## Option 2: Local `stdio` (`npx`)
 
 ```json
 {
@@ -25,44 +33,38 @@ Connect Claude Code, Cursor, OpenAI Codex, Windsurf, or Antigravity directly to 
 
 ### Read-Only Mode
 
-Restrict the server to the **16 read-only tools** (hiding and blocking all 9 mutating tools) using any of:
+Restrict the server to the **29 read-only tools** (hiding and blocking all 13 mutating tools) using any of:
 - `IMPULSEWATCH_READ_ONLY=true`
 - `IMPULSEWATCH_MCP_READ_ONLY=true`
 - `--read-only` CLI flag
 
-## Available Tools (25)
+## Available Tools (42)
 
-### Monitors, Incidents & Operations (14)
+### Monitors, Incidents, Correlation & Live SRE (17)
 - `get_dashboard_overview` — Fleet availability %, latency, and per-monitor uptime (`24h`, `7d`, `30d`, `90d`)
 - `list_monitors` / `create_monitor` / `toggle_monitor_pause`
 - `run_live_probe` / `get_monitor_sla` — On-demand multi-region checks & 24h/7d/30d/90d SLA metrics
-- `list_incidents` / `acknowledge_incident`
+- `list_incidents` / `acknowledge_incident` / `diagnose_incident`
+- `list_incident_groups` / `diagnose_incident_group` — Correlated outage cascades (`COR-N`)
 - `list_alert_channels` / `list_escalation_policies`
 - `list_status_pages` / `list_maintenance_windows` / `create_maintenance_window`
 - `list_audit_logs` — Query `GET /v1/audit-log` (`limit`, `category`, `q`)
 
+### On-Call Rotations, Probe Locations & Private VPC Probes (5)
+- `list_oncall_schedules` / `who_is_on_call` — DST-aware rotation schedules, overrides, and active responder resolution
+- `list_locations` — 8 active global probe POPs and static IPv4/IPv6 firewall CIDRs
+- `list_private_probes` / `create_private_probe` — Outbound-only TLS 1.3 private VPC probe agents
+
 ### Vendor Radar & Monitor Groups (5)
-- `list_vendor_radar` — Monitored external SaaS/Cloud/AI dependencies, Early Warning Signals, and snooze state
-- `list_vendor_radar_events` — Recent external provider status transitions and maintenance notices
-- `get_vendor_radar_suggestions` — Auto-detected third-party stack dependencies
-- `snooze_vendor_radar` — Temporarily mute/unmute alerts for a Vendor Radar monitor
+- `list_vendor_radar` / `list_vendor_radar_events` / `get_vendor_radar_suggestions` / `snooze_vendor_radar`
 - `list_monitor_groups` — Monitor Groups with colors, descriptions, and member IDs
 
-### AI Intelligence (6)
-- `get_intelligence_status` — AI allowance, open anomaly count, and AI Data Terms state
-- `list_anomalies` — Stage 1 statistical latency/error anomalies and TLS/header/DNS drifts
-- `get_intelligence_briefs` — Structured AI Root Cause Briefs & Setup Audits
-- `analyze_incident` — Trigger root cause & deploy regression analysis (reuses correlated briefs within 30m for 0 credits)
-- `record_deploy` — Log a release marker (commit SHA, PR, changed files, diff summary)
-- `audit_setup` — Cross-check Nginx/Caddy/Docker/Kubernetes/Cloudflare configs against live telemetry
+### Pulse AI Intelligence (6)
+- `get_intelligence_status` / `list_anomalies` / `get_intelligence_briefs`
+- `analyze_incident` / `record_deploy` / `audit_setup`
 
-### Database Monitoring (5)
-- `list_databases` — List PostgreSQL, MySQL/MariaDB, and Valkey/Redis monitors with live health, pool %, cache hit %, locks, quota, and collector allowlist IPs
-- `get_database` — Inspect full telemetry snapshot (slow queries, applied optimizations, dismissed/resurfaced query history, blocking locks, bloat/keyspace TTLs) and trend charts
-- `poll_database` — Trigger an immediate live Remote TLS telemetry poll
-- `update_database_alert_rules` — Apply Standard / Intermediate / Full SRE presets or custom Warning vs Critical thresholds & `notify_on_warning`
-- `run_database_diagnostic` — Execute strict read-only zero-PII diagnostic commands (`\di`, `\dx`, `\dt+`, `SHOW PROCESSLIST;`, `INFO memory`, `MEMORY DOCTOR`, `LATENCY DOCTOR`, `SLOWLOG GET 10`)
-
-## License
-
-MIT — Practical Objects, LLC dba Impulse Hosting.
+### Database Monitoring, Server Agents, Synthetics & RUM (9)
+- `list_databases` / `get_database` / `poll_database` / `update_database_alert_rules` / `run_database_diagnostic`
+- `list_agents` — Linux server agents (`CPU`, `RAM`, `disk`, `systemd`, `Docker`, `reboot_required`)
+- `list_synthetics` / `trigger_synthetic_run` — Multi-step Playwright Chrome checks
+- `list_rum_sites` — Cookie-free Real User Monitoring sites & Core Web Vitals

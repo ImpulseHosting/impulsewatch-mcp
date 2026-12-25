@@ -104,7 +104,13 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
 
     const list = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" }, client);
     assert.equal(list.result.tools.length, MCP_TOOLS.length);
-    assert.equal(MCP_TOOLS.length, 36);
+    assert.equal(MCP_TOOLS.length, 42);
+    assert.ok(list.result.tools.some((t) => t.name === "list_oncall_schedules"));
+    assert.ok(list.result.tools.some((t) => t.name === "who_is_on_call"));
+    assert.ok(list.result.tools.some((t) => t.name === "list_private_probes"));
+    assert.ok(list.result.tools.some((t) => t.name === "create_private_probe"));
+    assert.ok(list.result.tools.some((t) => t.name === "list_incident_groups"));
+    assert.ok(list.result.tools.some((t) => t.name === "diagnose_incident_group"));
     assert.ok(list.result.tools.some((t) => t.name === "list_locations"));
     assert.ok(list.result.tools.some((t) => t.name === "diagnose_incident"));
     assert.ok(list.result.tools.some((t) => t.name === "list_agents"));
@@ -172,8 +178,20 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     assert.match(call.result.content[0].text, /99\.95/);
     assert.match(call.result.content[0].text, /_untrusted_data_notice/);
 
-    // M20: All tools expose MCP annotations, and readOnly mode hides & blocks mutating tools.
-    assert.ok(list.result.tools.every((t) => t.annotations && typeof t.annotations.readOnlyHint === "boolean"));
+    // M20 + Anthropic Connectors Directory compliance: all 42 tools expose title + annotations.{title,readOnlyHint,destructiveHint},
+    // and readOnly mode hides & blocks mutating tools.
+    assert.ok(
+      list.result.tools.every(
+        (t) =>
+          typeof t.title === "string" &&
+          t.title.trim().length > 0 &&
+          t.annotations &&
+          typeof t.annotations.title === "string" &&
+          t.annotations.title.trim().length > 0 &&
+          typeof t.annotations.readOnlyHint === "boolean" &&
+          typeof t.annotations.destructiveHint === "boolean",
+      ),
+    );
     const roList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 5, method: "tools/list" }, client, { readOnly: true });
     assert.ok(!roList.result.tools.some((t) => t.name === "toggle_monitor_pause"));
     assert.ok(!roList.result.tools.some((t) => t.name === "snooze_vendor_radar"));
@@ -262,8 +280,16 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     assert.equal(auditLogs.result.isError, false);
     assert.ok(requests.some((r) => r.url.includes("/v1/audit-log?limit=10&category=changes&q=monitor")));
 
-    // Database Monitoring + Full Platform Parity MCP tools (36 total)
-    assert.equal(MCP_TOOLS.length, 36);
+    // Database Monitoring + Full Platform Parity + On-Call / Private Probes / Correlation MCP tools (42 total)
+    assert.equal(MCP_TOOLS.length, 42);
+    const ocList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 40, method: "tools/call", params: { name: "list_oncall_schedules", arguments: {} } }, client, { readOnly: true });
+    assert.equal(ocList.result.isError, false);
+    const ppBlocked = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 41, method: "tools/call", params: { name: "create_private_probe", arguments: { name: "VPC" } } }, client, { readOnly: true });
+    assert.equal(ppBlocked.result.isError, true);
+    const ppList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 42, method: "tools/call", params: { name: "list_private_probes", arguments: {} } }, client, { readOnly: true });
+    assert.equal(ppList.result.isError, false);
+    const igList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 43, method: "tools/call", params: { name: "list_incident_groups", arguments: { status: "open" } } }, client, { readOnly: true });
+    assert.equal(igList.result.isError, false);
     const dbList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 27, method: "tools/call", params: { name: "list_databases", arguments: {} } }, client);
     assert.equal(dbList.result.isError, false);
     const dbGet = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 28, method: "tools/call", params: { name: "get_database", arguments: { database_id: "db_1", range: "7d" } } }, client);
