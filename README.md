@@ -4,7 +4,9 @@ Official zero-dependency **Model Context Protocol (MCP)** server (`v1.6.0`, **42
 
 Connect ChatGPT, Claude, Cursor, OpenAI Codex, Windsurf, or Antigravity via **Hosted Remote OAuth 2.1 (`https://mcp.impulsewatch.io/mcp`)** or local `stdio`.
 
-**Links:** [Homepage](https://impulsewatch.io) · [Hosted MCP](https://mcp.impulsewatch.io) · [Docs](https://docs.impulsewatch.io/developers/terraform-mcp) · [llms.txt](https://impulsewatch.io/llms.txt) · [Agent Skill](https://docs.impulsewatch.io/SKILL.md)
+**Links:** [MCP Overview](https://impulsewatch.io/mcp) · [Homepage](https://impulsewatch.io) · [Hosted MCP](https://mcp.impulsewatch.io/mcp) · [Docs](https://docs.impulsewatch.io/developers/terraform-mcp) · [llms.txt](https://impulsewatch.io/llms.txt) · [Agent Skill](https://docs.impulsewatch.io/SKILL.md)
+
+[![ImpulseWatch MCP server](https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp/badges/score.svg)](https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp)
 
 ## Option 1: Hosted Remote MCP (Recommended — OAuth 2.1 + PKCE)
 
@@ -68,3 +70,27 @@ Restrict the server to the **29 read-only tools** (hiding and blocking all 13 mu
 - `list_agents` — Linux server agents (`CPU`, `RAM`, `disk`, `systemd`, `Docker`, `reboot_required`)
 - `list_synthetics` / `trigger_synthetic_run` — Multi-step Playwright Chrome checks
 - `list_rum_sites` — Cookie-free Real User Monitoring sites & Core Web Vitals
+
+## Glama MCP Server
+
+You can browse all 42 tools, inspect the security and quality rating, and test this server online using [MCP Inspector](https://glama.ai/mcp/inspector) on the official [ImpulseWatch MCP Glama listing](https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp):
+
+<a href="https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/ImpulseHosting/impulsewatch-mcp/badge" alt="ImpulseWatch MCP server" />
+</a>
+
+## How ImpulseWatch MCP Compares (2026)
+
+| Platform | Hosted OAuth 2.1 MCP | Local `stdio` (`npx`) | Live Tools | Pricing Model |
+|---|---|---|---|---|
+| **ImpulseWatch** | `https://mcp.impulsewatch.io/mcp` (PKCE + DCR) | `npx -y @impulsewatch/mcp` (read-only mode) | **42** (uptime, SRE diagnostics, Zero-PII DBs, Playwright, Vendor Radar, status pages) | Flat per-tier (`$0/seat`, unlimited viewers, free tier included) |
+| **UptimeRobot** | Hosted remote MCP | Community wrappers | Monitors & status pages | Tiered seats + add-ons |
+| **Better Stack** | Via API / integrations | Community wrappers | Uptime & incidents | Per-responder seat pricing (`$29+/responder`) |
+| **Checkly** | Official MCP | CLI / stdio | Playwright checks & API monitoring | Tiered + usage overages |
+
+## Guides & Comparisons
+
+- [ImpulseWatch MCP Server Overview & Setup](https://impulsewatch.io/mcp)
+- [Best Better Stack Alternatives (2026)](https://impulsewatch.io/compare/best-better-stack-alternatives)
+- [Best UptimeRobot Alternatives (2026)](https://impulsewatch.io/compare/best-uptimerobot-alternatives)
+- [Best Database Monitoring Tools for PostgreSQL, MySQL & Valkey (2026)](https://impulsewatch.io/compare/best-database-monitoring-tools)
