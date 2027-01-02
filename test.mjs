@@ -13,6 +13,9 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
           method: init?.method || "GET",
           body: init?.body ? JSON.parse(init.body) : null,
         });
+        if (url.includes("/v1/workspace")) {
+          return new Response(JSON.stringify({ ok: true, org_id: "org_1", workspace_name: "Primary Ops", tier: "pro" }), { status: 200 });
+        }
         if (url.includes("/v1/monitors/m1/test")) {
           return new Response(JSON.stringify({ result: { status: "up", latency_ms: 88 } }), { status: 200 });
         }
@@ -104,7 +107,8 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
 
     const list = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" }, client);
     assert.equal(list.result.tools.length, MCP_TOOLS.length);
-    assert.equal(MCP_TOOLS.length, 42);
+    assert.equal(MCP_TOOLS.length, 43);
+    assert.ok(list.result.tools.some((t) => t.name === "get_workspace_status"));
     assert.ok(list.result.tools.some((t) => t.name === "list_oncall_schedules"));
     assert.ok(list.result.tools.some((t) => t.name === "who_is_on_call"));
     assert.ok(list.result.tools.some((t) => t.name === "list_private_probes"));
@@ -280,8 +284,11 @@ describe("@impulsewatch/mcp (Model Context Protocol Server)", () => {
     assert.equal(auditLogs.result.isError, false);
     assert.ok(requests.some((r) => r.url.includes("/v1/audit-log?limit=10&category=changes&q=monitor")));
 
-    // Database Monitoring + Full Platform Parity + On-Call / Private Probes / Correlation MCP tools (42 total)
-    assert.equal(MCP_TOOLS.length, 42);
+    // Database Monitoring + Full Platform Parity + On-Call / Private Probes / Correlation / Workspace Status MCP tools (43 total)
+    assert.equal(MCP_TOOLS.length, 43);
+    const wsStatus = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 39, method: "tools/call", params: { name: "get_workspace_status", arguments: {} } }, client, { readOnly: true });
+    assert.equal(wsStatus.result.isError, false);
+    assert.match(wsStatus.result.content[0].text, /Primary Ops/);
     const ocList = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 40, method: "tools/call", params: { name: "list_oncall_schedules", arguments: {} } }, client, { readOnly: true });
     assert.equal(ocList.result.isError, false);
     const ppBlocked = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 41, method: "tools/call", params: { name: "create_private_probe", arguments: { name: "VPC" } } }, client, { readOnly: true });

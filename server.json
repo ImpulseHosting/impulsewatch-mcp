@@ -2,14 +2,14 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ImpulseHosting/impulsewatch-mcp",
   "title": "ImpulseWatch",
-  "description": "42-tool ImpulseWatch MCP (Hosted OAuth 2.1 HTTP + stdio) for uptime, On-Call, VPC probes & SRE.",
+  "description": "43-tool ImpulseWatch MCP (Hosted OAuth 2.1 + stdio) for uptime, workspaces, On-Call & SRE.",
   "websiteUrl": "https://impulsewatch.io",
   "repository": {
     "url": "https://github.com/ImpulseHosting/impulsewatch-mcp",
     "source": "github",
     "id": "1487867475"
   },
-  "version": "1.6.0",
+  "version": "1.7.0",
   "remotes": [
     {
       "type": "streamable-http",
@@ -20,7 +20,7 @@
     {
       "registryType": "npm",
       "identifier": "@impulsewatch/mcp",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "transport": {
         "type": "stdio"
       },

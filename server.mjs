@@ -11,7 +11,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 export const DEFAULT_API_BASE_URL = "https://api.impulsewatch.io";
-export const SERVER_VERSION = "1.6.0";
+export const SERVER_VERSION = "1.7.0";
 export const SUPPORTED_PROTOCOL_VERSIONS = new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
 
 function safeId(id, label = "id") {
@@ -119,6 +119,13 @@ const DESTRUCTIVE_MUTATING_ANNOTATIONS = {
 };
 
 export const MCP_TOOLS = [
+  {
+    name: "get_workspace_status",
+    description: "Inspect the connected ImpulseWatch workspace identity (workspace_name, org_id), active plan tier & monitor quotas, billing cycle, and any scheduled end-of-term downgrade or cancellation.",
+    title: "Get Workspace Status",
+    annotations: { title: "Get Workspace Status", ...READ_ONLY_ANNOTATIONS },
+    inputSchema: { type: "object", properties: {} },
+  },
   {
     name: "get_dashboard_overview",
     description: "Get fleet-wide availability %, average latency, open incidents, and per-monitor uptime metrics for a time range (24h, 7d, 30d, 90d).",
@@ -612,6 +619,8 @@ export async function dispatchToolCall(client, name, args = {}, opts = {}) {
     throw new Error(`Tool "${name}" is disabled in read-only MCP mode (IMPULSEWATCH_MCP_READ_ONLY=1).`);
   }
   switch (name) {
+    case "get_workspace_status":
+      return client.request("GET", "/v1/workspace");
     case "get_dashboard_overview":
       return client.request("GET", `/v1/dashboard/overview?range=${encodeURIComponent(args.range || "7d")}`);
     case "list_monitors":
